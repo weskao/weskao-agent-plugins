@@ -102,11 +102,11 @@ test('a replies-only span after a divider does not swallow it (tidy keeps the di
 test('the fold button hides the rows above the last divider, and unfolds them again', async ($, on) => {
   await setup($, on)
   const ui = await mountPane($)
-  expect(await ui.find({ type: 'Button', text: /hide earlier/ })).toBeDefined()
+  expect(await ui.find({ type: 'Button', text: /▾ hide earlier/ })).toBeDefined()
   await ui.press({ key: 'fold-old' })
   expect(await ui.find({ type: 'Button', text: /old ask|Old head/ })).toBeUndefined()
   expect(await ui.find({ type: 'Button', text: 'new ask' })).toBeDefined()
-  expect(await ui.find({ type: 'Button', text: /show 2 earlier/ })).toBeDefined()
+  expect(await ui.find({ type: 'Button', text: /▴ show 2 earlier/ })).toBeDefined()
   // the divider stays, and numbering keeps counting the hidden prompts
   expect(await ui.find({ type: 'Text', text: '── compacted ──' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: '❯ 2  ' })).toBeDefined()

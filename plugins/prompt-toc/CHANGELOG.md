@@ -2,6 +2,13 @@
 
 All notable changes to prompt-toc. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.4 — 2026-12-08
+
+### Fixed
+
+- The compacted-history control points up to show earlier rows and down to hide them.
+- The control stands out from dimmed rows in light and dark themes.
+
 ## 0.9.3 — 2026-11-03
 
 ### Fixed

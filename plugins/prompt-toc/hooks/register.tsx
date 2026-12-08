@@ -919,8 +919,9 @@ export const register: Register = (on, options) => {
                 <Text dimColor>── compacted ──</Text>
                 {i === lastDivider && above > 0 && (
                   // its own button: the divider's text stays one plain Text
-                  <Button key="fold-old" plain dimColor onPress={() => void Promise.all([update($, foldOld, f => !f), resetWindow($)])}>
-                    {isFolded ? ` ▴ show ${above} earlier ` : ' ▴ hide earlier '}
+                  // 'suggestion' (theme key, follows light/dark) lifts the control out of the dimmed rows without the accent bar's weight
+                  <Button key="fold-old" plain onPress={() => void Promise.all([update($, foldOld, f => !f), resetWindow($)])}>
+                    <Text color="suggestion">{isFolded ? ` ▴ show ${above} earlier ` : ' ▾ hide earlier '}</Text>
                   </Button>
                 )}
               </Box>
