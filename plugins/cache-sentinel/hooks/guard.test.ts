@@ -83,3 +83,9 @@ test('a subagent Bash call with timeout over 4 min is refused; backgrounded, cap
     expect((await $.tool.call(call as never)) as { deny?: string }).toEqual({ result: {} })
   }
 })
+
+test('subagentBashGuard off in /config lets a long foreground subagent Bash call through', { options: { subagentBashGuard: false } }, async ($, on) => {
+  engine(on)
+  const call = { tool: 'Bash', command: 'fvm flutter build apk', timeout: 600_000, agentId: 'a1' }
+  expect((await $.tool.call(call as never)) as { deny?: string }).toEqual({ result: {} })
+})

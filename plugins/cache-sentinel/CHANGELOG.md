@@ -2,6 +2,14 @@
 
 All notable changes to cache-sentinel. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.2.0 — 2026-12-10
+
+### Added
+
+- **A `/config` switch for the subagent wait guard.** *Refuse long subagent Bash waits* (`subagentBashGuard`) is on by
+  default and keeps the old behaviour. Off lets a subagent's foreground Bash call with a timeout over 4 minutes run,
+  such as a long `flutter build`, at the cost of re-writing that subagent's prompt cache.
+
 ## 0.1.3 — 2026-11-01
 
 ### Fixed

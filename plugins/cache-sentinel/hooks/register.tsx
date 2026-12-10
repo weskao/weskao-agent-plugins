@@ -107,7 +107,7 @@ async function logSwitch($: EngineInterface, e: Switch, threshold: number, decis
   } catch {}
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
   // the model-switch guard: classic.PreModelSwitch never reaches a user-tier mod (the built-in cc-plugin-sec-default sends
   // classic.* past it), so /model itself is the gate: a warm switch above the threshold is stopped once, and a second
   // /model within CONFIRM_MS opens the picker. shortcut: a switch made outside /model (the picker's own shortcut) is not seen
@@ -136,7 +136,7 @@ export const register: Register = on => {
   // a subagent (agentId set) blocking on one Bash call past WAIT_MS comes back to a cold cache: refuse, it backgrounds and polls instead
   on('tool.call', { tool: 'Bash' }, ($, e, next) => {
     const ms = typeof e.timeout === 'number' ? e.timeout : 0
-    if (!e.agentId || e.run_in_background === true || ms <= WAIT_MS) return next(e)
+    if (options.subagentBashGuard === false || !e.agentId || e.run_in_background === true || ms <= WAIT_MS) return next(e)
     return {
       deny: `cache-sentinel: timeout ${ms} ms exceeds ${WAIT_MS} ms for a subagent (its prompt cache lives 5 min; a longer wait re-writes the whole context). Use timeout ≤ ${WAIT_MS}, or run_in_background and poll with checks ≤ ${WAIT_MS} ms each.`,
     }

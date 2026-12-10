@@ -1,7 +1,7 @@
 {
   "name": "cache-sentinel",
-  "version": "0.1.3",
-  "description": "Warns above the prompt and in a toast before a /model, /effort or /fast switch or an idle gap re-writes the prompt cache, with tokens and est. USD; stops the first /model on a warm cache above MODEL_SWITCH_GUARD_TOKENS (a second within a minute goes through) and refuses a subagent Bash timeout over 4 min.",
+  "version": "0.2.0",
+  "description": "Warns above the prompt and in a toast before a /model, /effort or /fast switch or an idle gap re-writes the prompt cache, with tokens and est. USD; stops the first /model on a warm cache above MODEL_SWITCH_GUARD_TOKENS (a second within a minute goes through) and refuses a subagent Bash timeout over 4 min (switchable in /config).",
   "author": {
     "name": "weskao",
     "url": "https://github.com/weskao"
@@ -14,5 +14,14 @@
     "model-switch",
     "subagent"
   ],
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "subagentBashGuard": {
+      "type": "boolean",
+      "title": "Refuse long subagent Bash waits",
+      "description": "Refuse a subagent's foreground Bash call with timeout over 4 min (its 5-minute prompt cache would be re-written). Off lets long builds run in the foreground.",
+      "required": false,
+      "default": true
+    }
+  }
 }
