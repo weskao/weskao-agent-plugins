@@ -31,13 +31,14 @@ test('counts skills, commands and MCP calls with main / sub / total columns and 
   const ui = await mountPane($)
   expect(await ui.find({ type: 'Text', text: /▾ Skills \(1\)/ })).toBeDefined()
   // commit: main 1, sub 1, total 2, in its row and section header under Skills and again under Plugins (git-kit)
-  expect((await ui.findAll({ type: 'Text', text: /^ +1 +1 +2$/ })).length).toBe(4)
+  expect((await ui.findAll({ type: 'Text', text: /^ +1 +1 +2 +—$/ })).length).toBe(4)
   expect(await ui.find({ type: 'Text', text: /▸ codegraph\/explore/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /▸ model/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /Bash/ })).toBeUndefined()
   // the commit skill is the git-kit plugin's, by $.command.list()
   expect(await ui.find({ type: 'Text', text: /▸ git-kit/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /^4 calls · main 3 · sub 1$/ })).toBeDefined()
+  // the MCP result `ok` is 2 characters: ~1 token
+  expect(await ui.find({ type: 'Text', text: /^4 calls · main 3 · sub 1 · ~1 tokens$/ })).toBeDefined()
 })
 
 test('a row unfolds to its calls with local time, thread and outcome, and folds back', async ($, on) => {
@@ -82,9 +83,9 @@ test('settings: main/sub columns off leaves only totals, mirrored to /config; a 
   await ui.press({ key: 'setting-splitColumns' } as never)
   expect(sets['tool-stats.splitColumns']).toBe(false)
   expect(await ui.find({ type: 'Text', text: /main +sub/ })).toBeUndefined()
-  expect(await ui.find({ type: 'Button', text: /Main \/ sub columns/ })).toBeDefined()
+  expect(await ui.find({ key: 'setting-splitColumns' } as never)).toBeDefined()
   await ui.pointer({ type: 'down', x: 3, y: 5, button: 'left', in: 'settings-backdrop' } as never)
-  expect(await ui.find({ type: 'Button', text: /Main \/ sub columns/ })).toBeUndefined()
+  expect(await ui.find({ key: 'setting-splitColumns' } as never)).toBeUndefined()
 })
 
 // /tool-stats toggles: it closes the shown pane and opens it otherwise; one behind another tab comes to the front
@@ -124,4 +125,53 @@ test('mcp__tool-stats__pane opens and closes the pane', async ($, on) => {
   await $.tool.call({ tool: 'mcp__tool-stats__pane', action: 'open' } as never)
   await $.tool.call({ tool: 'mcp__tool-stats__pane', action: 'close' } as never)
   expect(calls).toEqual(['open', 'close'])
+})
+
+test('mcp__tool-stats__pane answers an error for an action other than open or close, and does nothing', async ($, on) => {
+  const calls: string[] = []
+  on('ui.open', async () => (calls.push('open'), { value: { isPlaced: true } }) as never)
+  on('ui.close', async () => (calls.push('close'), { value: undefined }) as never)
+  const toggled = (await $.tool.call({ tool: 'mcp__tool-stats__pane', action: 'toggle' } as never)) as { result?: string; isError?: true }
+  const bare = (await $.tool.call({ tool: 'mcp__tool-stats__pane' } as never)) as { result?: string; isError?: true }
+  expect(calls).toEqual([])
+  expect([toggled.isError, bare.isError]).toEqual([true, true])
+  expect(toggled.result).toMatch(/"open" or "close"/)
+})
+
+test('an unfolded row lists its calls by start time, newest first, not by when they ended', async ($, on) => {
+  let n = 0
+  let finish = () => {}
+  let reached = () => {}
+  const atBottom = new Promise<void>(r => (reached = r))
+  let now = T0
+  // the first call is slow: it ends after the second one started a minute later and ended
+  on('tool.call', { tool: 'Skill' }, () => {
+    if (n++ > 0) return { result: 'ok', text: 'ok' } as never
+    now = T0 + 60000
+    reached()
+    return new Promise(r => (finish = () => r({ result: 'ok', text: 'ok' }))) as never
+  })
+  bottoms(on)
+  on('clock.now', () => ({ value: now }) as never)
+  const slow = $.tool.call({ tool: 'Skill', skill: 'x' } as never)
+  await atBottom
+  await $.tool.call({ tool: 'Skill', skill: 'x' } as never)
+  finish()
+  await slow
+  const ui = await mountPane($)
+  await ui.press({ key: 'skill:x' } as never)
+  const times = (await ui.findAll({ type: 'Text', text: /^    \S+ +main/ })).map(x => x.text)
+  expect(times.length).toBe(2)
+  expect(times[0]).toContain(t(T0 + 60000))
+  expect(times[1]).toContain(t(T0))
+})
+
+test('a narrow pane drops the main / sub columns before a row would wrap', async ($, on) => {
+  bottoms(on)
+  mock.clock(on, { now: T0 })
+  await $.tool.call({ tool: 'Skill', skill: 'lint' } as never)
+  const ui = await mountPane($)
+  await ui.redraw({ bodyColumns: 28 } as never)
+  expect(await ui.find({ type: 'Text', text: /^name +total$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^ +1$/ })).toBeDefined()
 })
