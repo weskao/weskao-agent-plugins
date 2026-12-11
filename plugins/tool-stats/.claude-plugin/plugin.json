@@ -1,0 +1,35 @@
+{
+  "name": "tool-stats",
+  "version": "0.1.0",
+  "description": "Pane counting skill, slash command, MCP tool, subagent and plugin usage (main / subagent / total columns and section totals) for this session, today or all sessions; press a row to unfold its calls with local time, thread, outcome and duration. Transcript backfill, sort, /tool-stats-export Markdown. Settings popover (open on start, main/sub columns, Plugins section, 12-hour time), synced with /config",
+  "author": { "name": "weskao", "url": "https://github.com/weskao" },
+  "license": "MIT",
+  "keywords": ["mod", "pane", "stats", "skills", "mcp"],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "openByDefault": {
+      "type": "boolean",
+      "title": "Open pane on start",
+      "description": "Open the Tool Stats pane at session start (wide terminals only)",
+      "default": true
+    },
+    "splitColumns": {
+      "type": "boolean",
+      "title": "Main / sub columns",
+      "description": "Draw separate main-thread and subagent counts beside each total in the Tool Stats pane",
+      "default": true
+    },
+    "showPlugins": {
+      "type": "boolean",
+      "title": "Show Plugins section",
+      "description": "Draw a Plugins section in the Tool Stats pane, counting calls by the plugin that provides them",
+      "default": true
+    },
+    "hour12": {
+      "type": "boolean",
+      "title": "12-hour time",
+      "description": "Draw call times as hh:MM:SS AM/PM instead of 24-hour HH:MM:SS",
+      "default": false
+    }
+  }
+}
