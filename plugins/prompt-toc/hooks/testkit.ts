@@ -5,15 +5,21 @@ import type { TestBody as Body, TestRest } from 'claude-code/testing'
 // the kit's 5 s default and failed at random (seen at 5.1-6.4 s). 15 s still fails a real hang
 const TIMEOUT_MS = 15_000
 
-// a bare /prompt-toc asks which panes are open (it toggles): none, unless a test answers ui.panes itself. The kit
-// refuses a second handler for one event, so the default passes to the test's own
+const row = (key: string, label: string) => ({ key: `prompt-toc.${key}`, label, value: true, kind: 'boolean', provider: { plugin: 'prompt-toc', tier: 'user' }, isLocked: false })
+// what the engine answers unless a test answers the event itself: no pane open (a bare /prompt-toc asks, as it
+// toggles), and /config listing this plugin's rows as plugin.json's userConfig titles them (the ⚙ popover's items)
+const DEFAULTS: Record<string, unknown> = {
+  'ui.panes': [],
+  'config.list': [row('openByDefault', 'Open pane on start'), row('showTime', 'Show time'), row('showTokens', 'Show cost share')],
+}
+// the kit refuses a second handler for one event, so each default passes to the test's own
 const noPanes = (body: Body): Body =>
   ((...a: Parameters<Body>) => {
     const [$, on, ...more] = a
-    let own: ((...h: unknown[]) => unknown) | undefined
-    on('ui.panes', ((...h: unknown[]) => (own ? own(...h) : { value: [] })) as never)
+    const own: Record<string, ((...h: unknown[]) => unknown) | undefined> = {}
+    for (const event of Object.keys(DEFAULTS)) (on as (...x: unknown[]) => unknown)(event, (...h: unknown[]) => (own[event] ? own[event](...h) : { value: DEFAULTS[event] }))
     const wrapped = ((event: string, ...h: unknown[]) =>
-      event === 'ui.panes' ? void (own = h.at(-1) as typeof own) : (on as (...x: unknown[]) => unknown)(event, ...h)) as typeof on
+      event in DEFAULTS ? void (own[event] = h.at(-1) as (typeof own)[string]) : (on as (...x: unknown[]) => unknown)(event, ...h)) as typeof on
     return body(...([$, wrapped, ...more] as Parameters<Body>))
   }) as Body
 

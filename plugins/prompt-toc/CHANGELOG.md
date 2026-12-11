@@ -2,6 +2,16 @@
 
 All notable changes to prompt-toc. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.5 — 2026-12-11
+
+### Fixed
+
+- **Search now gets the keyboard in a pane that opened by itself.** In a pane opened at session start and never clicked into, pressing `🔍` unfolded the field but what you typed went to the prompt. The press now gives the pane the keyboard first.
+
+### Changed
+
+- **The ⚙ settings items now come from `/config`.** The popover lists the mod's `/config` toggles, in the same order and with the same labels, so the two can never differ. A change `/config` refuses now puts the checkbox back instead of leaving it flipped.
+
 ## 0.9.4 — 2026-12-08
 
 ### Fixed

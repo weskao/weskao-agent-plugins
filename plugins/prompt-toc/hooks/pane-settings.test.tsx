@@ -255,3 +255,39 @@ test('a refused timer on blur leaves the popover open and the pane still drawn',
   expect(await ui.find({ type: 'Button', text: /^a prompt$/ })).toBeDefined()
   expect(await ui.find({ type: 'Button', text: /Show time/ })).toBeDefined()
 })
+
+test('Settings lists exactly the /config rows of prompt-toc, with the label /config draws', async ($, on) => {
+  mock.session(on)
+  store(on)
+  // /config as the engine lists it: the popover keeps no key or label list of its own, so a relabelled row, a row left
+  // out, another plugin's row and a non-toggle row all come out as /config says
+  const row = (key: string, label: string, value: unknown, kind = 'boolean', plugin = 'prompt-toc') =>
+    ({ key, label, value, kind, provider: { plugin, tier: 'user' }, isLocked: false })
+  on('config.list', () => ({ value: [
+    row('theme', 'Theme', 'dark', 'choice', 'engine'),
+    row('prompt-toc.showTime', 'Clock (relabelled)', true),
+    row('tool-stats.hour12', 'tool-stats clock', true, 'boolean', 'tool-stats'),
+    row('prompt-toc.openByDefault', 'Open pane on start', true),
+  ] }) as never)
+  await start($, on)
+  const ui = await mountPane($)
+  await ui.press({ key: 'settings-toggle' })
+  const items = (await ui.findAll({ type: 'Button' })).filter(i => String((i as { key?: unknown }).key).startsWith('setting-'))
+  expect(items.map(i => (i as { key?: unknown }).key)).toEqual(['setting-showTime', 'setting-openByDefault'])
+  expect(items[0]?.text).toContain('[x] Clock (relabelled)')
+  expect(String(items[0]?.text).length).toBe(String(items[1]?.text).length)
+})
+
+test('a denied /config write puts the checkbox back and says why', async ($, on) => {
+  mock.session(on)
+  store(on)
+  const toasts: string[] = []
+  on('ui.toast', (_$, e) => (toasts.push(String((e as { text?: string }).text ?? '')), { value: undefined }) as never)
+  on('config.set', () => ({ deny: 'managed by policy' }) as never)
+  await start($, on)
+  const ui = await mountPane($)
+  await ui.press({ key: 'settings-toggle' })
+  await ui.press({ key: 'setting-showTime' })
+  expect(toasts.at(-1)).toMatch(/managed by policy/)
+  expect(await ui.find({ type: 'Button', text: /\[x\] Show time/ })).toBeDefined()
+})

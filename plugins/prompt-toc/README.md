@@ -39,7 +39,7 @@ The chips at the top of the pane switch between two views of the same session.
 
 ![The Prompts view: one numbered, timed row per prompt](https://raw.githubusercontent.com/weskao/weskao-agent-plugins/main/assets/prompt-toc/pane-prompts.jpeg?v=4)
 
-In both views, earlier rows are dimmed above the `── compacted ──` divider. Press *▾ hide earlier* to fold them down toward the divider, or *▴ show … earlier* to reveal them above it. The `▲ top · ▼ end` buttons jump to either end of the list (they work for touch terminals that tap but send no wheel, such as an iPhone SSH app). They show in the docked and the inline pane alike.
+In both views, earlier rows are dimmed above the `── compacted ──` divider. Press *▾ hide earlier* to hide them, or *▴ show … earlier* to reveal them above it. The `▲ top · ▼ end` buttons jump to either end of the list (they work for touch terminals that tap but send no wheel, such as an iPhone SSH app). They show in the docked and the inline pane alike.
 
 Open a subagent's transcript (from the tasks list) and the pane lists that agent instead: its task (the Agent call's description) as the prompt, then the final reply of each of its turns. Switch back and the main conversation returns. `/prompt-toc-export` writes the main conversation only.
 

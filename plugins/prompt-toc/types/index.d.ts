@@ -8,14 +8,17 @@ export type TocEntry = { id: string; level: number; text: string; preview?: true
 // input = uncached input; cost = the cost-weighted sum, in uncached-input tokens
 export type Tokens = { input: number; cacheRead: number; cacheWrite: number; output: number; cost: number }
 
-// The pane's user settings: each is a userConfig field of the plugin (a /config row), absent = its default.
+// The pane's user settings: each is a userConfig field of the plugin (a /config row). Values and defaults come from
+// plugin.json through `register`'s options; this type only names the fields the code reads.
 // Defined here, not imported: the types contract must be self-contained (`claude plugin validate`).
 export type Settings = { showTime: boolean; showTokens: boolean; openByDefault: boolean }
 // inside the block below a bare `Settings` is claude-code's own (an untyped record): name ours by another name there
 export type TocSettings = Settings
+// one item of the ⚙ popover: a userConfig field and the label /config draws for it
+export type SettingRow = { key: keyof Settings; label: string }
 
 declare module 'claude-code' {
   interface PluginState {
-    'prompt-toc': { isOff: boolean; entries: TocEntry[]; selected: string; following: string; settings: TocSettings; settingsOpen: boolean; promptsOnly: boolean; keyword: string; searchOpen: boolean; winTop: number; autoOpened: boolean; foldOld: boolean }
+    'prompt-toc': { isOff: boolean; entries: TocEntry[]; selected: string; following: string; settings: Partial<TocSettings>; settingsOpen: boolean; settingRows: SettingRow[]; promptsOnly: boolean; keyword: string; searchOpen: boolean; winTop: number; autoOpened: boolean; foldOld: boolean }
   }
 }

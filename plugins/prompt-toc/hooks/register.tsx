@@ -1,10 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
-import type { TocEntry, Tokens } from '../types'
+import type { SettingRow, Settings, TocEntry, Tokens } from '../types'
 import { fmt } from './shared/fmt'
-import { DEFAULTS, KEYS, LABELS, loadSettings, toggleSetting } from './settings'
-import type { Settings } from './settings'
+import { focusOn, searchLabelFor } from './shared/search'
+import { settingRowsOf } from './shared/settings'
 import { view } from './filter'
 import { short, toMarkdown } from './export'
 import { classify, commandEcho, headings, isEngineText, MID_TURN, oneLine } from './shared/rows'
@@ -25,11 +25,19 @@ async function dismiss($: EngineInterface, key?: string) {
     if (!inPopover && (await read($, settingsOpen))) await update($, settingsOpen, () => false)
   } catch {}
 }
-// moves the pane's focus ring onto one of its elements; a deny (the pane not holding the keys) leaves it where it was
-async function focusOn($: EngineInterface, key: string) {
-  try {
-    await $.ui.focus({ requestId: PANE, key })
-  } catch {}
+// the userConfig values (plugin.json's defaults filled in) this module was loaded with; a /config change reloads it
+let loaded = {} as Record<string, unknown>
+// the settings in force: the loaded options, then any popover press not yet back as a reload
+async function prefsOf($: EngineInterface): Promise<Settings> {
+  return { ...loaded, ...(await read($, settings)) } as Settings
+}
+// the gear: opening reads the popover's items from /config, so they are always its rows, labels and order
+async function toggleSettings($: EngineInterface) {
+  if (!(await read($, settingsOpen))) {
+    const rows = await $.config.list().catch(() => [])
+    await update($, settingRows, () => settingRowsOf('prompt-toc', rows, loaded) as SettingRow[])
+  }
+  await update($, settingsOpen, o => !o)
 }
 const OFF_NOTE = 'prompt-toc is off (/prompt-toc-open to turn it on).'
 
@@ -67,9 +75,10 @@ let lastFill: number | undefined
 // and its rescan drops those the transcript's new branch lacks
 let lastTurns: number | undefined
 let rewound: Set<string> | undefined
-// the pane's user settings (hydrated from $.store in session.start) and whether its section is unfolded
-const settings = atom({ plugin: 'prompt-toc', key: 'settings' } as const, DEFAULTS)
+// presses in the ⚙ popover not yet back as new options (see prefsOf), whether it is open, and its items
+const settings = atom({ plugin: 'prompt-toc', key: 'settings' } as const, {})
 const settingsOpen = atom({ plugin: 'prompt-toc', key: 'settingsOpen' } as const, false)
+const settingRows = atom({ plugin: 'prompt-toc', key: 'settingRows' } as const, [])
 // whether the pane held the keyboard at its last drawing (see the ui.render hook)
 let wasFocused = false
 // prompts-only: the pane draws each prompt without its reply headings (the collapsed outline)
@@ -80,8 +89,7 @@ const foldOld = atom({ plugin: 'prompt-toc', key: 'foldOld' } as const, false)
 const keyword = atom({ plugin: 'prompt-toc', key: 'keyword' } as const, '')
 // the 🔍 toolbar button unfolds a search field under the toolbar that edits the same keyword; folded, the filter stays
 const searchOpen = atom({ plugin: 'prompt-toc', key: 'searchOpen' } as const, false)
-// 🔍 is a color emoji: tofu on Windows conhost and on Linux without an emoji font, so it is drawn on macOS only
-// (the mod API names no OS; this file exists only there). Set in session.start, before the default open draws the pane
+// the search button's label (shared/search.ts), set in session.start before the default open draws the pane
 let searchLabel = ' Search '
 // the pane's own window over its rows (window.ts): the index of the topmost item shown under the fixed toolbar
 const winTop = atom({ plugin: 'prompt-toc', key: 'winTop' } as const, 0)
@@ -91,8 +99,6 @@ const resetWindow = ($: EngineInterface) => update($, winTop, () => 0)
 // $.state), read by the ui.scroll hook, whose event carries no width to measure wrapped labels by; lost on a reload,
 // refilled by the next drawing
 let layout: { heights: number[]; budget: number } | undefined
-// the popover's items (settings.ts LABELS) are padded to one width, so each item's whole row (not just its text) hovers and presses
-const labelWidth = Math.max(...KEYS.map(k => LABELS[k].length))
 // both view buttons are padded to the longer label, so each one's press range is the same width
 const VIEW_WIDTH = 'Prompts'.length
 // the filter's ✕ chip lights as a pill on hover, in a colour of its own (not the toolbar's accent): the pointer's own
@@ -435,6 +441,7 @@ async function exportToc($: EngineInterface, arg: string) {
 }
 
 export const register: Register = (on, options) => {
+  loaded = options
   on('command.run', { command: 'prompt-toc-update' }, async $ => ({ text: await runUpdate($) }))
 
   on('command.run', { command: ['prompt-toc-open', 'prompt-toc-close'] }, async ($, e) => {
@@ -475,12 +482,11 @@ export const register: Register = (on, options) => {
         isDeferred: false,
       })
     } catch {}
+    searchLabel = await searchLabelFor($)
+    // the settings live in the plugin's userConfig (the /config rows); a change made there reloads this module with new
+    // options, so presses kept from before the reload give way to them
     try {
-      if (await $.fs.exists('/System/Library/CoreServices/SystemVersion.plist')) searchLabel = ' 🔍 '
-    } catch {}
-    // the settings live in the plugin's userConfig (the /config rows); a change made there reloads this module with new options
-    try {
-      await update($, settings, () => loadSettings(k => options[k]))
+      await update($, settings, () => ({}))
     } catch {}
     const started = await next(e)
     notifyUpdate($)
@@ -488,7 +494,7 @@ export const register: Register = (on, options) => {
     // the pane only on a wide terminal (>= 144 columns, 110 once the person has opened it before) and otherwise
     // holds it undrawn until the window widens; a refused open must not become an unhandled rejection
     try {
-      if ((await read($, settings)).openByDefault && !(await isOff($)) && !(await read($, autoOpened))) {
+      if ((await prefsOf($)).openByDefault &&!(await isOff($)) && !(await read($, autoOpened))) {
         await update($, autoOpened, () => true)
         void openPane($, false).catch(() => rescan($))
         return started
@@ -711,7 +717,7 @@ export const register: Register = (on, options) => {
     return next(e)
   })
   on('ui.message', { component: 'Pane', requestId: PANE, element: SEARCH_ROW }, async ($, e, next) => {
-    await focusOn($, 'search')
+    await focusOn($, PANE, 'search', TITLE)
     return next(e)
   })
 
@@ -743,13 +749,16 @@ export const register: Register = (on, options) => {
     const list = all.filter(x => x.agent === e.props.view?.agentId)
     const current = await read($, selected)
     const followed = await read($, following)
-    const prefs = await read($, settings)
+    const prefs = await prefsOf($)
     // a click outside the pane (transcript, prompt) raises no ui.press or ui.focus here: the keyboard leaving is
     // the one signal, drawn as isFocused turning false, and it dismisses as a press elsewhere does. Deferred, as
     // a state write is refused while this hook draws; the redraw it causes sees no edge, so it writes once
     if (wasFocused && !e.props.isFocused) $.clock.after(0, () => void dismiss($))
     wasFocused = e.props.isFocused
     const isSettingsOpen = await read($, settingsOpen)
+    const items = isSettingsOpen ? await read($, settingRows) : []
+    // padded to the longest label, so each item's whole row (not just its text) hovers and presses
+    const labelWidth = Math.max(0, ...items.map(i => i.label.length))
     const isPromptsOnly = await read($, promptsOnly)
     const kw = await read($, keyword)
     const isSearchOpen = Input !== undefined && (await read($, searchOpen))
@@ -775,7 +784,7 @@ export const register: Register = (on, options) => {
     // folding hands the ring to 🔍 first: left on the field as it goes, the engine re-lands it on the row taking the
     // field's place in the focus order (the first item), drawn inverted as if selected
     const foldSearch = async () => {
-      await focusOn($, 'search-toggle')
+      await focusOn($, PANE, 'search-toggle')
       await update($, searchOpen, () => false)
     }
     // unfolding puts the keys in the field
@@ -783,17 +792,21 @@ export const register: Register = (on, options) => {
       try {
         if (await read($, searchOpen)) return await foldSearch()
         await update($, searchOpen, () => true)
-        await focusOn($, 'search')
+        await focusOn($, PANE, 'search', TITLE)
       } catch {}
     }
 
     // flip one setting and mirror it to its /config row (userConfig field), so the menu shows the same value
     const flip = async (key: keyof Settings) => {
       try {
-        const next = toggleSetting(await read($, settings), key)
-        await update($, settings, () => next)
-        const { deny } = await $.config.set({ key: `prompt-toc.${key}`, value: next[key] })
-        if (deny) $.ui.toast(`prompt-toc: ${deny}`)
+        const value = !(await prefsOf($))[key]
+        await update($, settings, s => ({ ...s, [key]: value }))
+        const { deny } = await $.config.set({ key: `prompt-toc.${key}`, value })
+        if (deny) {
+          // /config kept the old value: so does the checkbox
+          await update($, settings, s => ({ ...s, [key]: !value }))
+          $.ui.toast(`prompt-toc: ${deny}`)
+        }
       } catch (err) {
         $.ui.toast(`prompt-toc: ${String(err)}`)
       }
@@ -873,7 +886,7 @@ export const register: Register = (on, options) => {
               {chrome(isSearchOpen, searchLabel)}
             </Button>
           )}
-          <Button key="settings-toggle" plain onPress={() => void update($, settingsOpen, open => !open)}>
+          <Button key="settings-toggle" plain onPress={() => void toggleSettings($)}>
             {chrome(isSettingsOpen, ' ⚙ Settings ')}
           </Button>
         </Box>
@@ -982,9 +995,9 @@ export const register: Register = (on, options) => {
         {isSettingsOpen && (
           // a popover under the gear: absolute at the toolbar's row below, so unfolding it never reflows the list
           <Box position="absolute" top={1} right={0} flexDirection="column" backgroundColor="userMessageBackground">
-            {KEYS.map(key => (
+            {items.map(({ key, label }) => (
               <Button key={`setting-${key}`} plain onPress={() => void flip(key)}>
-                {' '}{prefs[key] ? <Text color="claude">[x]</Text> : '[ ]'}{` ${LABELS[key].padEnd(labelWidth)} `}
+                {' '}{prefs[key] ? <Text color="claude">[x]</Text> : '[ ]'}{` ${label.padEnd(labelWidth)} `}
               </Button>
             ))}
           </Box>

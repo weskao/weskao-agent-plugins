@@ -22,10 +22,11 @@ export const cmpVersion = (a: string, b: string): number => {
 }
 
 // an installed plugin lives under plugins/cache/<marketplace>/<name>/<version>
-export const isPublished = (root: string) => root.includes(`/${MARKETPLACE}/`)
+// (either separator: a Windows root uses backslashes)
+export const isPublished = (root: string) => new RegExp(`[\\\\/]${MARKETPLACE}[\\\\/]`).test(root)
 
 // a copy added from the claude.ai directory loads as <name>@synced from plugins/synced/; the directory updates it
-export const isSynced = (root: string) => root.includes('/synced/')
+export const isSynced = (root: string) => /[\\/]synced[\\/]/.test(root)
 
 // the newer upstream version, at most one fetch per TTL; undefined when current, unpublished, offline or unparsable
 export async function checkUpdate($: EngineInterface, now = Date.now(), root = $.plugin.root): Promise<string | undefined> {

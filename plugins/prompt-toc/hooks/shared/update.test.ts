@@ -45,6 +45,14 @@ test('only a copy installed from the public marketplace counts as published', ()
   expect(isPublished('/home/u/.claude/mods/demo')).toBe(false)
 })
 
+test('a Windows root with backslashes is recognised as published or synced', async () => {
+  expect(isPublished(`C:\\Users\\test\\.claude\\plugins\\cache\\${MARKETPLACE}\\demo\\0.1.0`)).toBe(true)
+  expect(isPublished('C:\\Users\\test\\.claude\\mods\\demo')).toBe(false)
+  const f = fake()
+  expect(await runUpdate(f.$, 'C:\\Users\\test\\.claude\\plugins\\synced\\org_user\\demo')).toContain('Claude directory')
+  expect(f.runs.length).toBe(0)
+})
+
 test('checkUpdate reports a newer version on every call, fetching at most once per 10 minutes', async () => {
   const f = fake({ latest: '0.2.0' })
   expect(await checkUpdate(f.$, 1_000)).toBe('0.2.0')
