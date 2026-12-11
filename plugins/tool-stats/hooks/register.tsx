@@ -123,6 +123,8 @@ async function addTotals($: EngineInterface, call: Call, isDelta = false) {
   }
 }
 
+// the last turn counted per subagent id (one short entry per subagent of this process; a reload starts it empty)
+const lastTurn = new Map<string, string>()
 // a background subagent's turn ended: its tokens go to the Agent call that started it, here and across sessions
 async function addSpawnedTokens($: EngineInterface, agentId: string, n: number) {
   try {
@@ -394,6 +396,9 @@ export const register: Register = (on, options) => {
   on('turn.complete', async ($, e, next) => {
     const u = e.agentId === undefined ? undefined : e.usage
     // unawaited: the turn's end never waits on the store
+    // every hook hears an agent's end twice (its own and the spawner's copy): a turn counts once
+    if (u && lastTurn.get(e.agentId!) === e.turnId) return next(e)
+    if (u) lastTurn.set(e.agentId!, e.turnId)
     if (u) void addSpawnedTokens($, e.agentId!, u.input_tokens + u.output_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens)
     return next(e)
   })

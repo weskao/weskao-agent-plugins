@@ -2,6 +2,12 @@
 
 All notable changes to tool-stats. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.2.1 — 2026-12-11
+
+### Fixed
+
+- **A background subagent's tokens are no longer counted twice.** The engine reports each of its turns to a hook twice (the subagent's own end and the spawner's copy); a turn now counts once.
+
 ## 0.2.0 — 2026-12-11
 
 ### Added
@@ -21,6 +27,9 @@ All notable changes to tool-stats. Versions follow [Semantic Versioning](https:/
 ### Fixed
 
 - **Backfill works on Windows.** It tries `python3`, then `python`, then the `py -3` launcher, instead of failing when only `python` exists.
+- **Backfill works with Python 3.9** (the macOS system `python3`); it failed at import before.
+- **Backfill skips a malformed transcript line** instead of losing the whole session's history, prints ASCII-escaped JSON (no console codec to depend on), no longer counts tool-stats' own commands or its pane tool, and returns at most the newest 2000 calls.
+- **The update notice and `/tool-stats-update` recognise a Windows install path** (backslashes).
 - **Tokens show for background subagents and for MCP tools a mod answers.** A background (or teammate) subagent reports no total when it launches; each of its turns now adds its tokens (input, output, cache write and cache read) to the Agent call that started it, in the pane and in the across-session totals, without counting another call. A foreground subagent keeps its own reported total and takes nothing from its turns. An MCP tool answered by a mod's own hook (no result text) is estimated from its result. Tokens appear only for calls made after this change: earlier calls, this session's backfill and the across-session totals stored before carry none.
 - **Parallel calls are all counted across sessions.** The totals are written with a compare-and-set on the store and retried on a miss, so calls finishing together (or another session writing at once) no longer lose counts.
 - **Backfill no longer counts a slash command twice** (the transcript's copy of one recorded live within 5 seconds is skipped), and **keeps the calls made while a resumed session's transcript is still being read**.

@@ -224,6 +224,19 @@ test('tokens: a background subagent adds its turns as they end; one that reporte
   expect(await ui.find({ type: 'Text', text: /^ +2 +0 +2 +1\.9k$/ })).toBeDefined()
 })
 
+test('tokens: a subagent turn the engine reports twice (same turnId) is counted once', async ($, on) => {
+  on('tool.call', { tool: 'Agent' }, () => ({ result: { status: 'async_launched', agentId: 'bg2', description: 'd', prompt: 'p', outputFile: 'out.txt' } }) as never)
+  on('turn.complete', () => ({ text: '' }) as never)
+  bottoms(on)
+  mock.clock(on, { now: T0 })
+  await $.tool.call({ tool: 'Agent', subagent_type: 'Explore', prompt: 'p', run_in_background: true } as never)
+  // seen live: the agent's own end and the spawner's copy of it
+  await Promise.all([turnEnd($, 100, 'bg2'), turnEnd($, 100, 'bg2')])
+  await flush()
+  const ui = await mountPane($)
+  expect(await ui.find({ type: 'Text', text: /^ +1 +0 +1 +400$/ })).toBeDefined()
+})
+
 test('tokens: an MCP result a mod answered itself (no text) is estimated from its result', async ($, on) => {
   on('tool.call', { tool: 'mcp__own__q' }, () => ({ result: { rows: 'x'.repeat(389) } }) as never)
   bottoms(on)
